@@ -11,7 +11,7 @@ import { PATTERN_KEY_FIELDS } from './pattern_key';
 /**
  * What `loadAlertsByIds` fetches of each alert: the fields Alert Analysis reads, the pattern keys,
  * the proposal text and the entity ids. Leaf paths only, so a large object such as `process.args`
- * never travels.
+ * never travels. The exception is the `Esql.*` columns of an ES|QL alert.
  */
 export const LOADED_ALERT_FIELDS: readonly string[] = [
   ...new Set([
@@ -23,3 +23,7 @@ export const LOADED_ALERT_FIELDS: readonly string[] = [
     'process.executable',
   ]),
 ];
+
+export const LOADED_ALERT_FIELDS_WITHOUT_ESQL: readonly string[] = LOADED_ALERT_FIELDS.filter(
+  (field) => field !== 'Esql.*'
+);

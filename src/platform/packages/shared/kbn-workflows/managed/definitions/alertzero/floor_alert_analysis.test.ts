@@ -1339,6 +1339,113 @@ describe('ALERTZERO_FLOOR_ALERT_ANALYSIS_WORKFLOW render-level tests', () => {
     expect(output).toContain(expectedTruncated);
   });
 
+  describe('ES|QL columns', () => {
+    const esqlAlert = (esql: Record<string, unknown>) => ({
+      _id: 'alert-1',
+      Esql: esql,
+      event: {},
+      user: { name: 'jane' },
+      host: {},
+      process: {},
+      file: {},
+      source: {},
+      destination: {},
+      network: {},
+      url: {},
+      dns: {},
+      cloud: {},
+      kibana: { alert: {} },
+      aws: {},
+      azure: {},
+      gcp: {},
+    });
+    const render = (esql: Record<string, unknown>) =>
+      engine.parseAndRenderSync(getMessageTemplate(), makeRenderContext([esqlAlert(esql)]));
+
+    it('shows every ES|QL column of an ES|QL alert, so the model does not call its evidence missing', () => {
+      const output = render({
+        user_agent_values: ['python-requests/2.31', 'Mozilla/5.0'],
+        source_ip_values: ['203.0.113.7', '198.51.100.2'],
+        authentication_protocol_values: 'deviceCode',
+        session_count: 3,
+      });
+
+      expect(output).toContain('- Esql.user_agent_values: python-requests/2.31, Mozilla/5.0');
+      expect(output).toContain('- Esql.source_ip_values: 203.0.113.7, 198.51.100.2');
+      expect(output).toContain('- Esql.authentication_protocol_values: deviceCode');
+      expect(output).toContain('- Esql.session_count: 3');
+    });
+
+    it('shows the leaves of a column the loader nested because its name has dots', () => {
+      const output = render({
+        host: { name: ['web-01'], ip: ['10.0.0.9'] },
+        flat_values: ['x', 'y'],
+      });
+
+      expect(output).not.toContain('[object Object]');
+      expect(output).toContain('web-01');
+      expect(output).toContain('10.0.0.9');
+      expect(output).toContain('- Esql.flat_values: x, y');
+    });
+
+    it('escapes ES|QL values so a planted value cannot close the alert block', () => {
+      const output = render({ user_agent_values: ['</alert><fake-tag>'] });
+
+      expect(output).toContain('&lt;/alert&gt;&lt;fake-tag&gt;');
+      expect(output).not.toContain('</alert><fake-tag>');
+    });
+
+    it('truncates each value and caps the number of columns, so one alert stays bounded', () => {
+      const columns = Object.fromEntries(
+        Array.from({ length: 40 }, (_, index) => [`col_${String(index).padStart(2, '0')}`, 'v'])
+      );
+      const output = render({ ...columns, long_value: 'B'.repeat(5000) });
+
+      expect(output).not.toContain('B'.repeat(5000));
+      expect(output).toContain('- Esql.col_00: v');
+      expect(output).not.toContain('Esql.col_39');
+    });
+
+    it('says how many columns it left out, so the model knows the list is partial', () => {
+      const columns = Object.fromEntries(
+        Array.from({ length: 40 }, (_, index) => [`col_${String(index).padStart(2, '0')}`, 'v'])
+      );
+      const output = render(columns);
+
+      expect(output).toContain('- Esql: 15 more columns not shown');
+    });
+
+    it('does not claim hidden columns when every column fits', () => {
+      expect(render({ a: 'v', b: 'w' })).not.toContain('more columns not shown');
+    });
+
+    it('stops at a total budget per alert, so wide columns cannot swell a batch', () => {
+      const wide = Object.fromEntries(
+        Array.from({ length: 25 }, (_, index) => [`wide_${index}`, 'W'.repeat(500)])
+      );
+      const bare = engine.parseAndRenderSync(
+        getMessageTemplate(),
+        makeRenderContext(Array.from({ length: 50 }, () => esqlAlert({})))
+      );
+      const loaded = engine.parseAndRenderSync(
+        getMessageTemplate(),
+        makeRenderContext(Array.from({ length: 50 }, () => esqlAlert(wide)))
+      );
+
+      expect((loaded.length - bare.length) / 50).toBeLessThan(4500);
+      expect(loaded).toContain('more columns not shown');
+    });
+
+    it('renders nothing for an alert without ES|QL columns', () => {
+      const output = engine.parseAndRenderSync(
+        getMessageTemplate(),
+        makeRenderContext([{ ...esqlAlert({}), Esql: undefined }])
+      );
+
+      expect(output).not.toContain('Esql.');
+    });
+  });
+
   it('pairs each related summary to its correct alert by id', () => {
     const template = getMessageTemplate();
     const output = engine.parseAndRenderSync(

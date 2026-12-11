@@ -146,3 +146,31 @@ export const verdictMatchesLabel: Evaluator = {
     };
   },
 };
+
+/**
+ * Whether the verdict of an alert whose evidence sits in `Esql.*` columns names some of that
+ * evidence. A model that was not shown the columns cannot name them. Not scored for an alert that
+ * lists no such values.
+ */
+export const esqlEvidenceCited: Evaluator = {
+  name: 'EsqlEvidenceCited',
+  kind: 'CODE',
+  direction: 'maximize',
+  evaluate: async ({ output, expected }) => {
+    const evidence = (expected as { esqlEvidence?: string[] } | undefined)?.esqlEvidence;
+    if (!evidence || evidence.length === 0) {
+      return { score: null, label: 'not applicable', explanation: 'the alert has no Esql values' };
+    }
+    const { verdict } = asRecord(output);
+    const text = [verdict.rationale ?? '', ...(verdict.contributingFactors ?? [])]
+      .join('\n')
+      .toLowerCase();
+    const cited = evidence.filter((value) => text.includes(value.toLowerCase()));
+    return {
+      score: cited.length > 0 ? 1 : 0,
+      label: cited.length > 0 ? 'cited' : 'not cited',
+      explanation: `cited ${cited.length} of ${evidence.length} Esql values`,
+      metadata: { cited },
+    };
+  },
+};
