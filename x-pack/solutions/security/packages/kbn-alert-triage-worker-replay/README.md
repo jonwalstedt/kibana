@@ -5,8 +5,8 @@ alert triage worker in a Kibana stack and measures what the worker does. The ale
 alert triage test bed corpus (`@kbn/alert-triage-testbed`), and the arrival pattern comes from a load
 profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itself.
 
-This first part only plans a run. Later parts add the commands that prepare a stack, write the
-alerts, collect the results and clean up.
+Commands so far: `plan`, `replay` and `clean`. Later parts add the commands that prepare a stack and
+collect the results.
 
 ## plan
 
@@ -27,6 +27,43 @@ what the worker is expected to do. It writes nothing and needs no stack.
 
 `--split` defaults to `dev`. The `test` split is the final-check group and each use of it counts, so
 choose it on purpose.
+
+## replay
+
+```bash
+node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js replay \
+  <corpus dir> --profile <profile file> --run-id <id> [--speed <n>] [--space <id>] \
+  [--confirm-docs <n>] [--confirm-calls <n>] [--es <url>] [--kibana <url>] [--allow-remote]
+```
+
+`replay` runs the same plan as `plan`. Without the two confirmations it prints the plan and stops.
+With `--confirm-docs` equal to the document count and `--confirm-calls` at or above the expected
+model calls, it writes the drawn alerts into the security alerts index of the space (`default`
+unless told otherwise), tagged `e2e-run:<id>`, in the order and at the pace of the profile divided
+by `--speed`. The worker is not touched: it picks the alerts up on its own schedule and calls its
+model, which is why the call count needs confirming. The expected count comes from the runner's
+model of the worker. A batch that fails is retried up to twice, so the real count can be higher.
+
+Each document is stamped when it is written, not with its place in the schedule. A write error
+stops the run and reports how many documents were written before it.
+
+Use a stack that is used for nothing else, and one run at a time: two runs in the same worker
+sweep can end up in the same investigation conversation.
+
+## clean
+
+```bash
+node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js clean \
+  --run-id <id> [--space <id>] [--confirm-clean] [--es <url>] [--kibana <url>]
+```
+
+`clean` finds the alerts of one run by their run tag and the investigation conversations the worker
+created for them (the alert tag `az:triage_investigation:<conversation id>`). Without
+`--confirm-clean` it only counts. With it, it deletes the conversations first and the alerts after,
+because the tags are the only link to the conversations. If a conversation cannot be deleted, the
+alerts are kept and the error names the conversation, so a second try can find it again. A
+conversation that is already gone counts as deleted. Proposals the worker mints for a batch are
+separate objects and are not removed.
 
 ## What the written documents look like
 

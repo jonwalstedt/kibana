@@ -15,6 +15,14 @@ export const RUN_TAG_PREFIX = 'e2e-run:';
 
 export const runTagOf = (runId: string): string => `${RUN_TAG_PREFIX}${runId}`;
 
+export const assertRunId = (runId: string): void => {
+  if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(runId)) {
+    throw new Error(
+      `run id "${runId}" must be 3 to 64 lowercase letters, digits or dashes and start with a letter or digit`
+    );
+  }
+};
+
 export const WORKER_READ_FIELDS: readonly string[] = [
   ...new Set([...ALERT_ANALYSIS_FIELDS, 'host.id', 'host.name', 'user.name', 'process.executable']),
 ];
