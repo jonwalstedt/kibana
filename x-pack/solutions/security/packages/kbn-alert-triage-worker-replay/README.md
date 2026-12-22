@@ -8,6 +8,9 @@ profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itse
 This first part only plans a run. Later parts add the commands that prepare a stack, write the
 alerts, collect the results and clean up.
 
+Every command that touches a stack needs `--es` and `--kibana`. There are no defaults, so a missing
+flag fails instead of reaching whatever runs on localhost:9200.
+
 ## plan
 
 ```bash
@@ -50,7 +53,7 @@ they are not in the missing-field report.
 
 ```bash
 node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js collect \
-  --run-id <id> --expect-docs <n> --out <dir>
+  --run-id <id> --expect-docs <n> --out <dir> --es <url> --kibana <url>
 ```
 
 `collect` only reads from the stack. It polls the alerts that carry the run tag every 15 seconds

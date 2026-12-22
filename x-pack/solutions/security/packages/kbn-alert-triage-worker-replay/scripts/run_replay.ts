@@ -12,13 +12,14 @@ import { collectExecutions, collectRun } from '../src/collect_run';
 import { planLines, planRun } from '../src/plan_run';
 import { compareLines, summarizeRun, summaryLines } from '../src/report_run';
 import { readRunDir, readSummary, writeRunDir, writeSummary } from '../src/run_files';
+import { stackConfigFrom } from '../src/stack_args';
 
 const USAGE = `Replays generated alerts through the alert triage worker.
 
   replay plan <corpus dir> --profile <file> [--seed <text>] [--split dev|test]
 
   replay collect --run-id <id> --expect-docs <n> --out <dir> [--space <id>] [--poll-seconds <n>]
-         [--timeout-minutes <n>] [--es <url>] [--kibana <url>] [--allow-remote]
+         [--timeout-minutes <n>] --es <url> --kibana <url> [--allow-remote]
   replay report <corpus dir> --profile <file> --out <dir> [--seed <text>] [--split dev|test]
          [--against <dir>]
 
@@ -42,13 +43,7 @@ const flag = (name: string, fallback: string): string => {
 };
 
 const stackFrom = (): ReturnType<typeof connectStack> => {
-  const config = {
-    esUrl: flag('--es', 'http://localhost:9200'),
-    kibanaUrl: flag('--kibana', 'http://localhost:5601'),
-    user: flag('--user', 'elastic'),
-    password: flag('--password', 'changeme'),
-    apiKey: process.env.ES_API_KEY ?? process.env.ELASTIC_API_KEY,
-  };
+  const config = stackConfigFrom(args, process.env);
   assertStackAllowed(config, {
     allowRemote: args.includes('--allow-remote'),
     allowRemoteReset: false,
