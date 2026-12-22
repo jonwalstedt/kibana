@@ -13,6 +13,8 @@ export type Arrival = ReturnType<typeof drawArrivals>[number];
 
 export const RUN_TAG_PREFIX = 'e2e-run:';
 
+export const FILTER_CLOSED_TAG = 'e2e-filter:benign';
+
 export const runTagOf = (runId: string): string => `${RUN_TAG_PREFIX}${runId}`;
 
 export const assertRunId = (runId: string): void => {
@@ -33,6 +35,7 @@ export interface BuildAlertOptions {
   runId: string;
   timestamp: string;
   spaceId?: string;
+  closedByFilter?: boolean;
 }
 
 export interface BuiltAlert {
@@ -47,6 +50,7 @@ export const buildAlertDocument = ({
   runId,
   timestamp,
   spaceId = 'default',
+  closedByFilter = false,
 }: BuildAlertOptions): BuiltAlert => {
   const id = `${runId}-${arrival.id}`;
   const document: Record<string, unknown> = {
@@ -56,8 +60,10 @@ export const buildAlertDocument = ({
     'kibana.alert.uuid': id,
     'kibana.alert.rule.uuid': arrival.ruleId,
     'kibana.alert.rule.name': record.rule.name,
-    'kibana.alert.workflow_status': 'open',
-    'kibana.alert.workflow_tags': [runTagOf(runId)],
+    'kibana.alert.workflow_status': closedByFilter ? 'closed' : 'open',
+    'kibana.alert.workflow_tags': closedByFilter
+      ? [runTagOf(runId), FILTER_CLOSED_TAG]
+      : [runTagOf(runId)],
     'kibana.alert.severity': arrival.severity,
     'kibana.alert.risk_score': arrival.riskScore,
   };

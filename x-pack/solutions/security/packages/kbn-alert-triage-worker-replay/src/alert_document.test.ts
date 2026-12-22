@@ -37,6 +37,18 @@ describe('buildAlertDocument', () => {
     expect(build().document['kibana.alert.workflow_status']).toBe('open');
   });
 
+  it('writes a filter-closed alert closed and tagged, so the sweep skips it and a report can tell why', () => {
+    const { document } = buildAlertDocument({
+      record: recordOf(),
+      arrival: arrivalOf(),
+      runId: 'run-a',
+      timestamp: WRITE_TIME,
+      closedByFilter: true,
+    });
+    expect(document['kibana.alert.workflow_status']).toBe('closed');
+    expect(document['kibana.alert.workflow_tags']).toEqual(['e2e-run:run-a', 'e2e-filter:benign']);
+  });
+
   it('keeps the corpus fields the worker reads', () => {
     const { document } = build();
     expect(document['user.name']).toBe('synthetic-user');

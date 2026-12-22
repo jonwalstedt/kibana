@@ -54,6 +54,13 @@ describe('replayRun', () => {
     expect(fake.docs.size).toBe(0);
   });
 
+  it('writes the alerts the filter closed as closed and the others open', async () => {
+    const { fake, promise } = run({ closedArrivalIds: new Set(['a1']) });
+    await promise;
+    const status = (id: string) => fake.docs.get(`run-a-${id}`)?.['kibana.alert.workflow_status'];
+    expect([status('a0'), status('a1'), status('a2')]).toEqual(['open', 'closed', 'open']);
+  });
+
   it('refuses a run id that could match other runs', async () => {
     const { fake, promise } = run({ runId: 'a' });
     await expect(promise).rejects.toThrow('run id');

@@ -3,10 +3,10 @@
 A development-only package (not shipped with Kibana) that replays generated alerts through the real
 alert triage worker in a Kibana stack and measures what the worker does. The alerts come from an
 alert triage test bed corpus (`@kbn/alert-triage-testbed`), and the arrival pattern comes from a load
-profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itself.
+profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itself. The worker makes
+its own calls, and the optional interim filter (see below) calls a decision endpoint.
 
-Commands so far: `plan`, `replay` and `clean`. Later parts add the commands that prepare a stack and
-collect the results.
+Commands: `setup`, `plan`, `replay`, `collect`, `report` and `clean`.
 
 ## plan
 
@@ -82,6 +82,39 @@ The fields the worker reads are `ALERT_ANALYSIS_FIELDS` (from `@kbn/workflows/ma
 `host.id`, `host.name`, `user.name` and `process.executable`. The worker also reads the fields that
 build its pattern key. Those live in the worker's server code, which a package cannot import, so
 they are not in the missing-field report.
+
+## Interim filter
+
+`replay --interim-filter` is a stopgap for load estimates. It is labelled "interim filter, not the
+product path" in every line it prints, because the first-line filter does not exist in the product
+yet. It sends the alerts through a decision endpoint (Jina or Jev) before writing, in batches of up
+to 5 alerts of one rule, and writes the alerts it rates benign already closed and tagged
+`e2e-filter:benign`. The worker only reads open and acknowledged alerts, so it skips them.
+
+```bash
+FILTER_ES_URL=<cluster url> FILTER_ENDPOINT=<endpoint id> FILTER_API_KEY=<key>   node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js replay   <corpus dir> --profile <file> --run-id <id> --confirm-docs <n> --confirm-calls <n>   --interim-filter --confirm-filter-calls <n>
+```
+
+- The filter cluster does not have to be the stack that runs the worker. The key is sent only to
+  `FILTER_ES_URL`.
+- `--confirm-filter-calls` must equal the call count that the command prints. The check runs
+  before any call, together with the run id and `--confirm-docs` checks.
+- A call that fails leaves its alerts open, so the worker still sees them.
+- It runs on the dev split only.
+- Closed alerts never get a verdict tag. The command prints the `--expect-docs` value for `collect`
+  (documents minus closed alerts). A report counts the closed alerts as "without a verdict".
+
+## Run recipe
+
+1. Start a separate stack with its own Elasticsearch (the shared one on port 9200 stays untouched).
+2. `setup --confirm-setup` enables the advanced setting, the service account and the worker.
+3. `plan` prints the documents, sweeps and expected model calls.
+4. `replay` with `--confirm-docs` and `--confirm-calls` (and the interim filter flags, if used).
+5. `collect --expect-docs <n> --out <dir>` waits until every alert has a verdict or failure.
+6. `report` with the same corpus, profile, seed and split, and `--against` to compare runs.
+7. `clean --confirm-clean` removes the run's alerts and investigation conversations.
+
+Steps 4 and 6 spend model calls. Check the counts that `plan` prints first.
 
 ## Tests
 

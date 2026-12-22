@@ -52,6 +52,7 @@ export interface ReplayOptions {
   runId: string;
   speed: number;
   confirmDocs: number;
+  closedArrivalIds?: ReadonlySet<string>;
   spaceId?: string;
   tickMs?: number;
   chunk?: number;
@@ -77,6 +78,7 @@ export const replayRun = async ({
   runId,
   speed,
   confirmDocs,
+  closedArrivalIds = new Set<string>(),
   spaceId = 'default',
   tickMs = DEFAULT_TICK_MS,
   chunk = DEFAULT_CHUNK,
@@ -104,7 +106,14 @@ export const replayRun = async ({
     const lines = tick.arrivals.flatMap((arrival) => {
       const record = byId.get(arrival.recordId ?? '');
       if (!record) throw new Error(`arrival ${arrival.id} has no record in the corpus`);
-      const { id, document } = buildAlertDocument({ record, arrival, runId, timestamp, spaceId });
+      const { id, document } = buildAlertDocument({
+        record,
+        arrival,
+        runId,
+        timestamp,
+        spaceId,
+        closedByFilter: closedArrivalIds.has(arrival.id),
+      });
       return [JSON.stringify({ index: { _index: index, _id: id } }), JSON.stringify(document)];
     });
     for (let from = 0; from < lines.length; from += chunk * 2) {

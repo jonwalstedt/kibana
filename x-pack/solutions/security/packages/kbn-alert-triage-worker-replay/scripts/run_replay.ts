@@ -8,7 +8,15 @@
 import path from 'path';
 import { assertStackAllowed, connectStack, readCorpus } from '@kbn/alert-triage-testbed';
 import { readProfile } from '@kbn/alert-triage-eval-runner';
+import { assertRunId } from '../src/alert_document';
 import { cleanRun } from '../src/clean_run';
+import {
+  FILTER_LABEL,
+  applyFilter,
+  assertFilterCallsConfirmed,
+  batchesOf,
+  filterTargetFromEnv,
+} from '../src/filter_hook';
 import { planLines, planRun } from '../src/plan_run';
 import { assertCallsConfirmed, replayRun } from '../src/write_alerts';
 
@@ -18,6 +26,7 @@ const USAGE = `Replays generated alerts through the alert triage worker.
 
   replay replay <corpus dir> --profile <file> --run-id <id> [--speed <n>] [--space <id>]
          [--seed <text>] [--split dev|test] [--confirm-docs <n>] [--confirm-calls <n>]
+         [--interim-filter --confirm-filter-calls <n>]
          [--es <url>] [--kibana <url>] [--allow-remote]
   replay clean --run-id <id> [--space <id>] [--confirm-clean] [--es <url>] [--kibana <url>]
 
@@ -28,6 +37,12 @@ replay writes the drawn alerts into the security alerts index of a stack, tagged
 the pace of the profile divided by --speed. The worker then picks them up on its own schedule and
 calls its model, so the command needs --confirm-docs with the document count and --confirm-calls
 with the expected model calls that plan prints. Without them it only prints the plan.
+
+--interim-filter (${FILTER_LABEL}) sends the alerts through a decision endpoint before
+writing and writes the ones it rates benign already closed, so the worker skips them. The endpoint
+comes from FILTER_ES_URL, FILTER_ENDPOINT and FILTER_API_KEY in the environment. It needs dev split,
+and --confirm-filter-calls must equal the number of calls it prints. A failed call leaves its alerts
+open. Pass the printed alert count minus the closed alerts to collect as --expect-docs.
 
 clean deletes the alerts of one run and the investigation conversations the worker created for them.
 Without --confirm-clean it only counts. Credentials come from --user and --password (default elastic
@@ -76,6 +91,27 @@ const replayCommand = async (): Promise<number> => {
     return 0;
   }
   assertCallsConfirmed(plan.expected.modelCalls, Number(flag('--confirm-calls', '')));
+  let closedArrivalIds: Set<string> | undefined;
+  if (args.includes('--interim-filter')) {
+    assertRunId(flag('--run-id', ''));
+    if (Number(flag('--confirm-docs', '')) !== plan.documents) {
+      throw new Error(`--confirm-docs must be ${plan.documents} before the filter makes any call`);
+    }
+    if (split !== 'dev') throw new Error(`the ${FILTER_LABEL} runs on the dev split only`);
+    const planned = batchesOf(plan.arrivals, records).length;
+    out(`${FILTER_LABEL}: ${planned} calls to the filter endpoint`);
+    assertFilterCallsConfirmed(planned, Number(flag('--confirm-filter-calls', '')));
+    const filtered = await applyFilter({
+      target: filterTargetFromEnv(process.env),
+      arrivals: plan.arrivals,
+      records,
+      log: out,
+    });
+    closedArrivalIds = filtered.closed;
+    out(
+      `${FILTER_LABEL}: collect --expect-docs ${plan.documents - filtered.closed.size} (the closed alerts never get a verdict)`
+    );
+  }
   await replayRun({
     stack: stackFrom(),
     arrivals: plan.arrivals,
@@ -83,6 +119,7 @@ const replayCommand = async (): Promise<number> => {
     runId: flag('--run-id', ''),
     speed: Number(flag('--speed', '1')),
     confirmDocs: Number(flag('--confirm-docs', '')),
+    closedArrivalIds,
     spaceId: flag('--space', 'default'),
     log: out,
   });

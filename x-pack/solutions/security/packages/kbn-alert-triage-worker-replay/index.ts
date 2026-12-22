@@ -18,3 +18,11 @@ export { cleanRun } from './src/clean_run';
 export type { CleanOptions, CleanResult } from './src/clean_run';
 export { alertsAliasOf, assertCallsConfirmed, replayRun, scheduleOf } from './src/write_alerts';
 export type { ReplayOptions, Stack, Tick } from './src/write_alerts';
+export { FILTER_CLOSED_TAG } from './src/alert_document';
+export {
+  FILTER_LABEL,
+  applyFilter,
+  assertFilterCallsConfirmed,
+  batchesOf,
+  filterTargetFromEnv,
+} from './src/filter_hook';
