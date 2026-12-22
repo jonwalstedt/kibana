@@ -9,10 +9,13 @@ import path from 'path';
 import { assertStackAllowed, connectStack, readCorpus } from '@kbn/alert-triage-testbed';
 import { readProfile } from '@kbn/alert-triage-eval-runner';
 import { assertRunId } from '../src/alert_document';
+import type { FilterDecision } from '../src/alert_document';
 import { cleanRun } from '../src/clean_run';
 import {
+  DEFAULT_AUDIT_SHARE,
   FILTER_LABEL,
   applyFilter,
+  assertAuditShare,
   assertFilterCallsConfirmed,
   batchesOf,
   filterTargetFromEnv,
@@ -27,7 +30,7 @@ const USAGE = `Replays generated alerts through the alert triage worker.
 
   replay replay <corpus dir> --profile <file> --run-id <id> [--speed <n>] [--space <id>]
          [--seed <text>] [--split dev|test] [--confirm-docs <n>] [--confirm-calls <n>]
-         [--interim-filter --confirm-filter-calls <n>]
+         [--interim-filter --confirm-filter-calls <n> [--audit-share <0 to 1>]]
          --es <url> --kibana <url> [--allow-remote]
   replay clean --run-id <id> [--space <id>] [--confirm-clean] --es <url> --kibana <url>
 
@@ -86,25 +89,28 @@ const replayCommand = async (): Promise<number> => {
     return 0;
   }
   assertCallsConfirmed(plan.expected.modelCalls, Number(flag('--confirm-calls', '')));
-  let closedArrivalIds: Set<string> | undefined;
+  let filtered: Map<string, FilterDecision> | undefined;
   if (args.includes('--interim-filter')) {
     assertRunId(flag('--run-id', ''));
     if (Number(flag('--confirm-docs', '')) !== plan.documents) {
       throw new Error(`--confirm-docs must be ${plan.documents} before the filter makes any call`);
     }
     if (split !== 'dev') throw new Error(`the ${FILTER_LABEL} runs on the dev split only`);
+    assertAuditShare(Number(flag('--audit-share', String(DEFAULT_AUDIT_SHARE))));
     const planned = batchesOf(plan.arrivals, records).length;
     out(`${FILTER_LABEL}: ${planned} calls to the filter endpoint`);
     assertFilterCallsConfirmed(planned, Number(flag('--confirm-filter-calls', '')));
-    const filtered = await applyFilter({
+    const result = await applyFilter({
       target: filterTargetFromEnv(process.env),
       arrivals: plan.arrivals,
       records,
+      seed: flag('--seed', 'replay-1'),
+      auditShare: Number(flag('--audit-share', String(DEFAULT_AUDIT_SHARE))),
       log: out,
     });
-    closedArrivalIds = filtered.closed;
+    filtered = result.decisions;
     out(
-      `${FILTER_LABEL}: collect --expect-docs ${plan.documents - filtered.closed.size} (the closed alerts never get a verdict)`
+      `${FILTER_LABEL}: collect --expect-docs ${plan.documents - result.closed.size} (the closed alerts never get a verdict)`
     );
   }
   await replayRun({
@@ -114,7 +120,7 @@ const replayCommand = async (): Promise<number> => {
     runId: flag('--run-id', ''),
     speed: Number(flag('--speed', '1')),
     confirmDocs: Number(flag('--confirm-docs', '')),
-    closedArrivalIds,
+    filtered,
     spaceId: flag('--space', 'default'),
     log: out,
   });

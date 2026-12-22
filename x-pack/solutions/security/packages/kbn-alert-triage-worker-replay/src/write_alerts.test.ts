@@ -54,11 +54,28 @@ describe('replayRun', () => {
     expect(fake.docs.size).toBe(0);
   });
 
-  it('writes the alerts the filter closed as closed and the others open', async () => {
-    const { fake, promise } = run({ closedArrivalIds: new Set(['a1']) });
+  it('writes the alerts the filter closed as closed and the others open, with the filter audit fields', async () => {
+    const decision = {
+      attackProbability: 0.01,
+      confidence: 0.97,
+      steeringProbability: 0.02,
+      settings: 's',
+    };
+    const { fake, promise } = run({
+      filtered: new Map([
+        ['a1', { ...decision, action: 'closed' as const }],
+        ['a2', { ...decision, action: 'audit_sample' as const }],
+      ]),
+    });
     await promise;
-    const status = (id: string) => fake.docs.get(`run-a-${id}`)?.['kibana.alert.workflow_status'];
-    expect([status('a0'), status('a1'), status('a2')]).toEqual(['open', 'closed', 'open']);
+    const doc = (id: string) => fake.docs.get(`run-a-${id}`);
+    expect(['a0', 'a1', 'a2'].map((id) => doc(id)?.['kibana.alert.workflow_status'])).toEqual([
+      'open',
+      'closed',
+      'open',
+    ]);
+    expect(doc('a1')?.['e2e.filter.attack_probability']).toBe(0.01);
+    expect(doc('a0')?.['e2e.filter.action']).toBeUndefined();
   });
 
   it('refuses a run id that could match other runs', async () => {

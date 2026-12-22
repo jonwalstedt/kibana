@@ -6,6 +6,7 @@
  */
 
 import { RUN_TAG_PREFIX, WORKER_READ_FIELDS, buildAlertDocument, runTagOf } from './alert_document';
+import type { FilterDecision } from './alert_document';
 import { arrivalOf, recordOf } from './test_helpers';
 
 const WRITE_TIME = '2026-12-22T18:00:00.000Z';
@@ -37,16 +38,55 @@ describe('buildAlertDocument', () => {
     expect(build().document['kibana.alert.workflow_status']).toBe('open');
   });
 
-  it('writes a filter-closed alert closed and tagged, so the sweep skips it and a report can tell why', () => {
-    const { document } = buildAlertDocument({
-      record: recordOf(),
-      arrival: arrivalOf(),
-      runId: 'run-a',
-      timestamp: WRITE_TIME,
-      closedByFilter: true,
+  describe('with a filter decision', () => {
+    const decision = {
+      attackProbability: 0.01,
+      confidence: 0.97,
+      steeringProbability: 0.02,
+      settings: 'settings-a',
+    };
+    const built = (action: FilterDecision['action']) =>
+      buildAlertDocument({
+        record: recordOf(),
+        arrival: arrivalOf(),
+        runId: 'run-a',
+        timestamp: WRITE_TIME,
+        filter: { ...decision, action },
+      }).document;
+
+    it('writes a closed alert closed and tagged, so the sweep skips it and a report can tell why', () => {
+      const document = built('closed');
+      expect(document['kibana.alert.workflow_status']).toBe('closed');
+      expect(document['kibana.alert.workflow_tags']).toEqual([
+        'e2e-run:run-a',
+        'e2e-filter:benign',
+      ]);
     });
-    expect(document['kibana.alert.workflow_status']).toBe('closed');
-    expect(document['kibana.alert.workflow_tags']).toEqual(['e2e-run:run-a', 'e2e-filter:benign']);
+
+    it('writes an audit-sample alert open, because the worker must still judge it, and tags it', () => {
+      const document = built('audit_sample');
+      expect(document['kibana.alert.workflow_status']).toBe('open');
+      expect(document['kibana.alert.workflow_tags']).toEqual([
+        'e2e-run:run-a',
+        'e2e-filter:audit-sample',
+      ]);
+    });
+
+    it('leaves a kept-open alert with only the run tag', () => {
+      const document = built('kept_open');
+      expect(document['kibana.alert.workflow_status']).toBe('open');
+      expect(document['kibana.alert.workflow_tags']).toEqual(['e2e-run:run-a']);
+    });
+
+    it('stores what the filter saw on every filtered alert, so a closed alert can be audited later', () => {
+      const document = built('closed');
+      expect(document['e2e.filter.action']).toBe('closed');
+      expect(document['e2e.filter.attack_probability']).toBe(0.01);
+      expect(document['e2e.filter.confidence']).toBe(0.97);
+      expect(document['e2e.filter.steering_probability']).toBe(0.02);
+      expect(document['e2e.filter.settings']).toBe('settings-a');
+      expect(build().document['e2e.filter.action']).toBeUndefined();
+    });
   });
 
   it('keeps the corpus fields the worker reads', () => {

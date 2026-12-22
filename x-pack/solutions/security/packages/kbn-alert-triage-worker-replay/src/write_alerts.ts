@@ -7,7 +7,7 @@
 
 import type { CorpusRecord, connectStack } from '@kbn/alert-triage-testbed';
 import { assertRunId, buildAlertDocument } from './alert_document';
-import type { Arrival } from './alert_document';
+import type { Arrival, FilterDecision } from './alert_document';
 
 export type Stack = ReturnType<typeof connectStack>;
 
@@ -52,7 +52,7 @@ export interface ReplayOptions {
   runId: string;
   speed: number;
   confirmDocs: number;
-  closedArrivalIds?: ReadonlySet<string>;
+  filtered?: ReadonlyMap<string, FilterDecision>;
   spaceId?: string;
   tickMs?: number;
   chunk?: number;
@@ -78,7 +78,7 @@ export const replayRun = async ({
   runId,
   speed,
   confirmDocs,
-  closedArrivalIds = new Set<string>(),
+  filtered = new Map<string, FilterDecision>(),
   spaceId = 'default',
   tickMs = DEFAULT_TICK_MS,
   chunk = DEFAULT_CHUNK,
@@ -112,7 +112,7 @@ export const replayRun = async ({
         runId,
         timestamp,
         spaceId,
-        closedByFilter: closedArrivalIds.has(arrival.id),
+        filter: filtered.get(arrival.id),
       });
       return [JSON.stringify({ index: { _index: index, _id: id } }), JSON.stringify(document)];
     });

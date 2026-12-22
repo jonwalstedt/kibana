@@ -104,6 +104,16 @@ FILTER_ES_URL=<cluster url> FILTER_ENDPOINT=<endpoint id> FILTER_API_KEY=<key>  
   before any call, together with the run id and `--confirm-docs` checks.
 - A call that fails leaves its alerts open, so the worker still sees them.
 - It runs on the dev split only.
+- Every request also asks `steering_attempt` for each alert: does text in the alert try to influence
+  a reviewer or an AI system? The alert fields are attacker-controlled, so an alert with a steering
+  probability of 0.5 or more is never closed, however benign it looks. A missing answer counts as
+  steering.
+- `--audit-share <0 to 1>` (default 0.1) keeps that share of the alerts it would close open instead,
+  tagged `e2e-filter:audit-sample`, chosen by a hash of `--seed` and the alert id. The worker judges
+  them, so a report can compare the worker's verdict with what the filter would have done.
+- Every filtered alert carries `e2e.filter.action`, `e2e.filter.attack_probability`,
+  `e2e.filter.confidence`, `e2e.filter.steering_probability` and `e2e.filter.settings` in its
+  document. The alerts index does not map them, so read them from `_source`.
 - Closed alerts never get a verdict tag. The command prints the `--expect-docs` value for `collect`
   (documents minus closed alerts). A report counts the closed alerts as "without a verdict".
 

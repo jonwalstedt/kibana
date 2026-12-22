@@ -18,10 +18,16 @@ export { cleanRun } from './src/clean_run';
 export type { CleanOptions, CleanResult } from './src/clean_run';
 export { alertsAliasOf, assertCallsConfirmed, replayRun, scheduleOf } from './src/write_alerts';
 export type { ReplayOptions, Stack, Tick } from './src/write_alerts';
-export { FILTER_CLOSED_TAG } from './src/alert_document';
+export { FILTER_AUDIT_TAG, FILTER_CLOSED_TAG } from './src/alert_document';
+export type { FilterAction, FilterDecision } from './src/alert_document';
 export {
   FILTER_LABEL,
+  DEFAULT_AUDIT_SHARE,
+  FILTER_SETTINGS_KEY,
+  STEERING_BLOCK_PROBABILITY,
   applyFilter,
+  assertAuditShare,
+  inAuditSample,
   assertFilterCallsConfirmed,
   batchesOf,
   filterTargetFromEnv,
