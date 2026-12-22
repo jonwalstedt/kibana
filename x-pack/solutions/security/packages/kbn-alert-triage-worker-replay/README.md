@@ -8,6 +8,9 @@ profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itse
 Commands so far: `plan` and `setup`. Later parts add the commands that write the alerts, collect
 the results and clean up.
 
+Every command that touches a stack needs `--es` and `--kibana`. There are no defaults, so a missing
+flag fails instead of reaching whatever runs on localhost:9200.
+
 ## plan
 
 ```bash
@@ -32,7 +35,7 @@ choose it on purpose.
 
 ```bash
 node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js setup \
-  [--es <url>] [--kibana <url>] [--allow-remote] [--confirm-setup]
+  --es <url> --kibana <url> [--allow-remote] [--confirm-setup]
 ```
 
 A fresh stack cannot run the worker until three things are in place, and the errors it gives before

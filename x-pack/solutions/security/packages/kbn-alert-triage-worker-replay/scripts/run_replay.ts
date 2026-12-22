@@ -10,12 +10,13 @@ import { assertStackAllowed, connectStack, readCorpus } from '@kbn/alert-triage-
 import { readProfile } from '@kbn/alert-triage-eval-runner';
 import { internalKibana } from '../src/kibana_client';
 import { planLines, planRun } from '../src/plan_run';
+import { stackConfigFrom } from '../src/stack_args';
 import { STEP_TEXT, applySetup, readSetupState, stepsOf } from '../src/setup_stack';
 
 const USAGE = `Replays generated alerts through the alert triage worker.
 
   replay plan <corpus dir> --profile <file> [--seed <text>] [--split dev|test]
-  replay setup [--es <url>] [--kibana <url>] [--allow-remote] [--confirm-setup]
+  replay setup --es <url> --kibana <url> [--allow-remote] [--confirm-setup]
 
 plan draws the alerts and prints what a run would write and what the worker is expected to do. It
 writes nothing and needs no stack.
@@ -33,13 +34,7 @@ const flag = (name: string, fallback: string): string => {
 };
 
 const stackFrom = (): ReturnType<typeof connectStack> => {
-  const config = {
-    esUrl: flag('--es', 'http://localhost:9200'),
-    kibanaUrl: flag('--kibana', 'http://localhost:5601'),
-    user: flag('--user', 'elastic'),
-    password: flag('--password', 'changeme'),
-    apiKey: process.env.ES_API_KEY ?? process.env.ELASTIC_API_KEY,
-  };
+  const config = stackConfigFrom(args, process.env);
   assertStackAllowed(config, {
     allowRemote: args.includes('--allow-remote'),
     allowRemoteReset: false,
