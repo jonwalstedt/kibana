@@ -8,6 +8,9 @@ profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itse
 This first part only plans a run. Later parts add the commands that prepare a stack, write the
 alerts, collect the results and clean up.
 
+Every command that touches a stack needs `--es` and `--kibana`. There are no defaults, so a missing
+flag fails instead of reaching whatever runs on localhost:9200.
+
 ## plan
 
 ```bash
@@ -45,6 +48,38 @@ The fields the worker reads are `ALERT_ANALYSIS_FIELDS` (from `@kbn/workflows/ma
 `host.id`, `host.name`, `user.name` and `process.executable`. The worker also reads the fields that
 build its pattern key. Those live in the worker's server code, which a package cannot import, so
 they are not in the missing-field report.
+
+## collect
+
+```bash
+node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js collect \
+  --run-id <id> --expect-docs <n> --out <dir> --es <url> --kibana <url>
+```
+
+`collect` only reads from the stack. It polls the alerts that carry the run tag every 15 seconds
+(`--poll-seconds`) until every alert has a verdict tag (`az:true_positive`, `az:false_positive`,
+`az:inconclusive`) or `az:triage_failed`, or until `--timeout-minutes` (default 180) passes. Then it
+reads the worker's workflow executions and its `ai.prompt` step executions with their token usage.
+It writes four files into `--out`: `run.json`, `series.jsonl` (one row per poll), `alerts.jsonl`
+(one row per alert) and `workflows.json`. The exit code is 0 when the run drained and 2 when it
+timed out.
+
+The time to a verdict is the first poll that saw the tag, so it is only as exact as the poll
+interval.
+
+## report
+
+```bash
+node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js report \
+  <corpus dir> --profile <file> --out <dir> [--seed <text>] [--split dev|test] [--against <dir>]
+```
+
+`report` needs no stack. It draws the same alerts again from the corpus, profile, seed and split of
+the replay, and joins them with the collected alerts by id. It fails when an alert of the run is not
+in that plan, because its truth would be unknown. It prints how many attacks the worker dismissed
+and how many harmless alerts it escalated, the time to a verdict, the backlog, the sweeps, the model
+calls and the tokens, each next to what `plan` expected. It writes `summary.json` into `--out`.
+`--against <dir>` prints the main metrics of both runs side by side.
 
 ## Tests
 

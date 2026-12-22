@@ -19,6 +19,7 @@ project:
 dependsOn:
   - '@kbn/alert-triage-testbed'
   - '@kbn/alert-triage-eval-runner'
+  - '@kbn/alertzero-common'
   - '@kbn/workflows'
 tags:
   - shared-server
