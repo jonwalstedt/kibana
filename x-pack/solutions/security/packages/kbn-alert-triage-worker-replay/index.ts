@@ -14,3 +14,7 @@ export {
 export type { Arrival, BuildAlertOptions, BuiltAlert } from './src/alert_document';
 export { planLines, planRun } from './src/plan_run';
 export type { MissingField, PlanRunOptions, RunPlan } from './src/plan_run';
+export { cleanRun } from './src/clean_run';
+export type { CleanOptions, CleanResult } from './src/clean_run';
+export { alertsAliasOf, assertCallsConfirmed, replayRun, scheduleOf } from './src/write_alerts';
+export type { ReplayOptions, Stack, Tick } from './src/write_alerts';
