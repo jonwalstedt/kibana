@@ -14,3 +14,14 @@ export {
 export type { Arrival, BuildAlertOptions, BuiltAlert } from './src/alert_document';
 export { planLines, planRun } from './src/plan_run';
 export type { MissingField, PlanRunOptions, RunPlan } from './src/plan_run';
+export { internalKibana, statusOf } from './src/kibana_client';
+export type { KibanaCall } from './src/kibana_client';
+export {
+  ACCOUNT_NAME,
+  ROLE_NAME,
+  STEP_TEXT,
+  applySetup,
+  readSetupState,
+  stepsOf,
+} from './src/setup_stack';
+export type { SetupState, SetupStep } from './src/setup_stack';

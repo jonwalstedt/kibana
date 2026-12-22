@@ -6,5 +6,5 @@
   },
   "include": ["**/*.ts"],
   "exclude": ["target/**/*"],
-  "kbn_references": ["@kbn/alert-triage-testbed", "@kbn/alert-triage-eval-runner", "@kbn/workflows"]
+  "kbn_references": ["@kbn/alert-triage-testbed", "@kbn/alert-triage-eval-runner", "@kbn/workflows", "@kbn/alertzero-common"]
 }

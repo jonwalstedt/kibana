@@ -5,8 +5,11 @@ alert triage worker in a Kibana stack and measures what the worker does. The ale
 alert triage test bed corpus (`@kbn/alert-triage-testbed`), and the arrival pattern comes from a load
 profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itself.
 
-This first part only plans a run. Later parts add the commands that prepare a stack, write the
-alerts, collect the results and clean up.
+Commands so far: `plan` and `setup`. Later parts add the commands that write the alerts, collect
+the results and clean up.
+
+Every command that touches a stack needs `--es` and `--kibana`. There are no defaults, so a missing
+flag fails instead of reaching whatever runs on localhost:9200.
 
 ## plan
 
@@ -27,6 +30,34 @@ what the worker is expected to do. It writes nothing and needs no stack.
 
 `--split` defaults to `dev`. The `test` split is the final-check group and each use of it counts, so
 choose it on purpose.
+
+## setup
+
+```bash
+node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js setup \
+  --es <url> --kibana <url> [--allow-remote] [--confirm-setup]
+```
+
+A fresh stack cannot run the worker until three things are in place, and the errors it gives before
+that (a 404 for the setting, a 400 for the missing account) do not say so. `setup` does what the
+AlertZero onboarding page does:
+
+1. Switches on the advanced setting `securitySolution:enableAlertZero`. Until it is on, every
+   AlertZero route answers 404.
+2. Creates the service account `alertzero_alert_triage` with the built-in role of the same name. An
+   account that already exists is used, and a worker that is already bound to an account keeps it.
+3. Enables the alert triage worker with that account, sending the settings revision the route
+   requires.
+
+Without `--confirm-setup` the command only reads the stack and prints what it would change. With it,
+the command applies the steps, reads the state back, and fails if anything did not hold. Running it
+again changes nothing. It stops before any change when the built-in role is missing, which means
+that Elasticsearch has no AlertZero worker roles. The role name here is the stateful one; Serverless
+uses a role with a leading underscore and is not handled.
+
+The stack must be a separate one used for nothing else: enabling the worker starts its 15-minute
+sweeps, and a second Kibana on a shared Elasticsearch touches that Elasticsearch's saved objects.
+A non-local address needs `--allow-remote`.
 
 ## What the written documents look like
 

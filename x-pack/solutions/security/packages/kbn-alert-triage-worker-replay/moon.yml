@@ -20,6 +20,7 @@ dependsOn:
   - '@kbn/alert-triage-testbed'
   - '@kbn/alert-triage-eval-runner'
   - '@kbn/workflows'
+  - '@kbn/alertzero-common'
 tags:
   - shared-server
   - package
