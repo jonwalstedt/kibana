@@ -8,6 +8,9 @@ profile (`@kbn/alert-triage-eval-runner`). The package makes no model calls itse
 Commands so far: `plan`, `replay` and `clean`. Later parts add the commands that prepare a stack and
 collect the results.
 
+Every command that touches a stack needs `--es` and `--kibana`. There are no defaults, so a missing
+flag fails instead of reaching whatever runs on localhost:9200.
+
 ## plan
 
 ```bash
@@ -33,7 +36,7 @@ choose it on purpose.
 ```bash
 node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js replay \
   <corpus dir> --profile <profile file> --run-id <id> [--speed <n>] [--space <id>] \
-  [--confirm-docs <n>] [--confirm-calls <n>] [--es <url>] [--kibana <url>] [--allow-remote]
+  [--confirm-docs <n>] [--confirm-calls <n>] --es <url> --kibana <url> [--allow-remote]
 ```
 
 `replay` runs the same plan as `plan`. Without the two confirmations it prints the plan and stops.
@@ -54,7 +57,7 @@ sweep can end up in the same investigation conversation.
 
 ```bash
 node x-pack/solutions/security/packages/kbn-alert-triage-worker-replay/scripts/replay.js clean \
-  --run-id <id> [--space <id>] [--confirm-clean] [--es <url>] [--kibana <url>]
+  --run-id <id> [--space <id>] [--confirm-clean] --es <url> --kibana <url>
 ```
 
 `clean` finds the alerts of one run by their run tag and the investigation conversations the worker
