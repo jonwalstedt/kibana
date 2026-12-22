@@ -18,6 +18,7 @@ import {
   filterTargetFromEnv,
 } from '../src/filter_hook';
 import { planLines, planRun } from '../src/plan_run';
+import { stackConfigFrom } from '../src/stack_args';
 import { assertCallsConfirmed, replayRun } from '../src/write_alerts';
 
 const USAGE = `Replays generated alerts through the alert triage worker.
@@ -27,8 +28,8 @@ const USAGE = `Replays generated alerts through the alert triage worker.
   replay replay <corpus dir> --profile <file> --run-id <id> [--speed <n>] [--space <id>]
          [--seed <text>] [--split dev|test] [--confirm-docs <n>] [--confirm-calls <n>]
          [--interim-filter --confirm-filter-calls <n>]
-         [--es <url>] [--kibana <url>] [--allow-remote]
-  replay clean --run-id <id> [--space <id>] [--confirm-clean] [--es <url>] [--kibana <url>]
+         --es <url> --kibana <url> [--allow-remote]
+  replay clean --run-id <id> [--space <id>] [--confirm-clean] --es <url> --kibana <url>
 
 plan draws the alerts and prints what a run would write and what the worker is expected to do. It
 writes nothing and needs no stack.
@@ -56,13 +57,7 @@ const flag = (name: string, fallback: string): string => {
 };
 
 const stackFrom = (): ReturnType<typeof connectStack> => {
-  const config = {
-    esUrl: flag('--es', 'http://localhost:9200'),
-    kibanaUrl: flag('--kibana', 'http://localhost:5601'),
-    user: flag('--user', 'elastic'),
-    password: flag('--password', 'changeme'),
-    apiKey: process.env.ES_API_KEY ?? process.env.ELASTIC_API_KEY,
-  };
+  const config = stackConfigFrom(args, process.env);
   assertStackAllowed(config, {
     allowRemote: args.includes('--allow-remote'),
     allowRemoteReset: false,
